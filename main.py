@@ -29,13 +29,12 @@ def chat(user_input: str) -> str:
     console.print("\n[assistant]Assistant[/assistant]")
     full_response = ""
 
-    with console.status("", spinner="dots"):
-        chunks = []
-        for chunk in response:
-            delta = chunk.choices[0].delta.content or ""
-            full_response += delta
-            chunks.append(delta)
+    for chunk in response:
+        delta = chunk.choices[0].delta.content or ""
+        full_response += delta
+        console.print(delta, end="", markup=False)
 
+    console.print("\n---")
     console.print(Markdown(full_response))
     console.print()
 
@@ -75,3 +74,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
