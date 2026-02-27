@@ -1,4 +1,4 @@
-# Ollama Terminal Chat
+# Talos Terminal Chat
 
 A simple terminal-based chat using Ollama + Rich.
 
@@ -13,11 +13,7 @@ pip install -r requirements.txt
 ```bash
 python main.py
 ```
+## Logs
 
-## Commands
+To see the logs of the app use `tail -f chat.log`
 
-| Command | Action |
-|---|---|
-| `clear` | Reset conversation history |
-| `exit` / `quit` | Exit the chat |
-| `Ctrl+C` | Exit the chat |
