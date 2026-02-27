@@ -17,3 +17,6 @@ python main.py
 
 To see the logs of the app use `tail -f chat.log`
 
+## Screenshot
+
+<img width="1600" height="824" alt="image" src="https://github.com/user-attachments/assets/59906aff-227f-4613-904f-2a0fc3b29197" />
