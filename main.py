@@ -85,7 +85,7 @@ class ModelSelectScreen(App):
 
     def compose(self) -> ComposeResult:
         with Vertical(id="container"):
-            yield Label("🦙 Ollama Terminal Chat", id="title")
+            yield Label("🤖 💬  Talos Terminal Chat", id="title")
             yield Label("Select a model to start chatting", id="subtitle")
             yield ListView(
                 *[
@@ -192,7 +192,7 @@ class ChatApp(App):
         yield Footer()
 
     def on_mount(self) -> None:
-        self.title = "🦙 Ollama Chat"
+        self.title = "🤖💬  Talos Chat"
         self.sub_title = self.model
         self.query_one("#user-input", Input).focus()
         log.info(f"Chat started with model: {self.model}")
