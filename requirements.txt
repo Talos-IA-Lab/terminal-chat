@@ -26,3 +26,6 @@ typing-inspection==0.4.2
 typing_extensions==4.15.0
 uc-micro-py==1.0.3
 urllib3==2.6.3
+tomli==2.2.1; python_version < "3.11"
+pytest>=8.0.0
+responses>=0.24.0

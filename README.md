@@ -13,10 +13,22 @@ pip install -r requirements.txt
 ```bash
 python main.py
 ```
+
+## Configuration
+
+Copy `config.toml.example` to `config.toml` to customize settings. Environment variables override config file values:
+
+| Variable | Description |
+|----------|-------------|
+| `OLLAMA_BASE_URL` | URL of the Ollama server (default: http://localhost:11434) |
+| `TALOS_DEFAULT_MODEL` | Model to highlight at the top of the selector |
+| `TALOS_LOG_LEVEL` | Logging verbosity: DEBUG, INFO, WARNING (default: INFO) |
+| `TALOS_MAX_CONTEXT_CHARS` | Character limit before trimming old messages (~4 chars/token) |
+
 ## Logs
 
 To see the logs of the app use `tail -f chat.log`
 
 ## Screenshot
 
-<img width="1600" height="824" alt="image" src="https://github.com/user-attachments/assets/59906aff-227f-4613-904f-2a0fc3b29197" />
+![Talos Terminal Chat screenshot](docs/screenshot.png)
