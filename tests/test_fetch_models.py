@@ -1,6 +1,7 @@
 import responses as rsps
 
-from main import OLLAMA_TAGS_URL, fetch_models
+from talos.client import fetch_models
+from talos.config import OLLAMA_TAGS_URL
 
 
 @rsps.activate
