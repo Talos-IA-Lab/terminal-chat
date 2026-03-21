@@ -1,0 +1,31 @@
+# Talos Terminal Chat - Configuration
+# Copy to config.toml and adjust as needed.
+# config.toml is gitignored; this file is the reference template.
+
+[server]
+# URL of the Ollama server
+base_url = "http://localhost:11434"
+# Connection timeout in seconds
+timeout = 5
+
+[model]
+# Model to highlight at the top of the selector.
+# Leave empty to use the first model returned by Ollama.
+default = ""
+# Approximate character limit before old messages are trimmed from context.
+# ~4 chars per token; 12000 chars ≈ 3000 tokens.
+max_context_chars = 12000
+
+[logging]
+# Verbosity level: DEBUG, INFO, WARNING
+level = "INFO"
+# Path to the log file (relative to the project root)
+file = "chat.log"
+
+[ui]
+# Show the clock in the header bar
+show_clock = true
+# Animate scrolling to new messages
+scroll_animate = false
+# Placeholder text shown in the input bar
+placeholder_text = "Type a message..."
