@@ -1,11 +1,35 @@
 #!/bin/bash
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PYTHON="$SCRIPT_DIR/.venv/bin/python3"
 
-if [ ! -f "$PYTHON" ]; then
-    echo "Error: virtual environment not found."
-    echo "Run: python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt"
-    exit 1
+DEFAULT_VENV=".venv"
+DEFAULT_SCRIPT="main.py"
+
+VENV_PATH="${1:-$DEFAULT_VENV}"
+SCRIPT_PATH="${2:-$DEFAULT_SCRIPT}"
+
+VENV_ACTIVATE="$VENV_PATH/bin/activate"
+
+if [ ! -f "$VENV_ACTIVATE" ]; then
+	echo "Error: Activation script not found at $VENV_ACTIVATE"
+	echo "Please ensure the venv is created and activated."
+	exit 1
 fi
 
-exec "$PYTHON" "$SCRIPT_DIR/main.py" "$@"
+source "$VENV_ACTIVATE"
+
+if [ $? -ne 0 ]; then
+	echo "Error: Failed to activate virtual environment."
+	exit 1
+fi
+
+python3 "$SCRIPT_PATH"
+
+exit_code=$?
+
+if [ $exit_code -ne 0 ]; then
+	echo "Script exited with code: $exit_code"
+else
+	echo "Script executed successfully."
+fi
+
+exit $exit_code
+
