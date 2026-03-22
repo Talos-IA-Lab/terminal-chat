@@ -2,6 +2,7 @@ import json
 import logging
 import os
 import sys
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -355,12 +356,15 @@ class ChatScreen(Screen):
 
             # Mount an empty assistant markdown block to stream into
             md_ref: list[Markdown | None] = [None]
+            ready = threading.Event()
 
             def add_and_capture():
                 self._add_message("Assistant", "", "assistant")
                 md_ref[0] = self._current_md
+                ready.set()
 
-            self.app.call_from_thread(add_and_capture).result()
+            self.app.call_from_thread(add_and_capture)
+            ready.wait()
             current_md = md_ref[0]
 
             self.app.call_from_thread(self._update_response_widget, current_md, "_Thinking..._")
