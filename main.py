@@ -1,5 +1,6 @@
 import json
 import logging
+import logging.handlers
 import os
 import sys
 import threading
@@ -30,7 +31,7 @@ else:
 DEFAULT_CONFIG: dict[str, Any] = {
     "server": {"base_url": "http://localhost:11434", "timeout": 5},
     "model": {"default": "", "max_context_chars": 12000},
-    "logging": {"level": "INFO", "file": "chat.log"},
+    "logging": {"level": "INFO", "dir": "logs", "max_bytes": 1048576, "backup_count": 3},
     "ui": {"show_clock": True, "scroll_animate": False, "placeholder_text": "Type a message..."},
 }
 
@@ -67,12 +68,20 @@ OLLAMA_TAGS_URL = f"{OLLAMA_BASE_URL}/api/tags"
 client = OpenAI(base_url=f"{OLLAMA_BASE_URL}/v1", api_key="ollama")
 
 # --- Logging ---
-logging.basicConfig(
-    filename=CONFIG["logging"]["file"],
-    level=getattr(logging, CONFIG["logging"]["level"], logging.INFO),
-    format="%(asctime)s [%(levelname)s] %(message)s",
-    datefmt="%Y-%m-%d %H:%M:%S",
+_log_dir = Path(CONFIG["logging"]["dir"])
+_log_dir.mkdir(parents=True, exist_ok=True)
+_session_log = _log_dir / f"chat_{time.strftime('%Y%m%d_%H%M%S')}.log"
+_handler = logging.handlers.RotatingFileHandler(
+    _session_log,
+    maxBytes=CONFIG["logging"]["max_bytes"],
+    backupCount=CONFIG["logging"]["backup_count"],
 )
+_handler.setFormatter(logging.Formatter(
+    "%(asctime)s [%(levelname)s] %(message)s",
+    datefmt="%Y-%m-%d %H:%M:%S",
+))
+logging.getLogger().setLevel(getattr(logging, CONFIG["logging"]["level"], logging.INFO))
+logging.getLogger().addHandler(_handler)
 log = logging.getLogger(__name__)
 
 

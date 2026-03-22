@@ -3,6 +3,7 @@ __pycache__/
 *.pyc
 .env
 *.log
+logs/
 config.toml
 sessions/
 

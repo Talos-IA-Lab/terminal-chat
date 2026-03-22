@@ -19,8 +19,12 @@ max_context_chars = 12000
 [logging]
 # Verbosity level: DEBUG, INFO, WARNING
 level = "INFO"
-# Path to the log file (relative to the project root)
-file = "chat.log"
+# Directory where session log files are stored (relative to the project root)
+dir = "logs"
+# Maximum size of a single log file before it rotates (bytes). Default: 1 MB
+max_bytes = 1048576
+# Number of rotated backup files to keep per session log
+backup_count = 3
 
 [ui]
 # Show the clock in the header bar
