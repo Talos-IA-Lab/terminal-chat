@@ -360,7 +360,7 @@ class ChatScreen(Screen):
                 self._add_message("Assistant", "", "assistant")
                 md_ref[0] = self._current_md
 
-            self.call_from_thread(add_and_capture)
+            self.call_from_thread(add_and_capture).result()
             current_md = md_ref[0]
 
             self.call_from_thread(self._update_response_widget, current_md, "_Thinking..._")
