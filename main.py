@@ -342,7 +342,7 @@ class ChatScreen(Screen):
 
     @work(thread=True)
     def _stream_response(self, user_input: str) -> None:
-        self.call_from_thread(self._lock_input)
+        self.app.call_from_thread(self._lock_input)
         self._trim_context()
         t_request = time.perf_counter()
         try:
@@ -360,10 +360,10 @@ class ChatScreen(Screen):
                 self._add_message("Assistant", "", "assistant")
                 md_ref[0] = self._current_md
 
-            self.call_from_thread(add_and_capture).result()
+            self.app.call_from_thread(add_and_capture).result()
             current_md = md_ref[0]
 
-            self.call_from_thread(self._update_response_widget, current_md, "_Thinking..._")
+            self.app.call_from_thread(self._update_response_widget, current_md, "_Thinking..._")
 
             full_response = ""
             first_token = True
@@ -382,7 +382,7 @@ class ChatScreen(Screen):
                 full_response += delta
                 token_count += 1
 
-                self.call_from_thread(self._update_response_widget, current_md, full_response)
+                self.app.call_from_thread(self._update_response_widget, current_md, full_response)
 
             stream_duration = time.perf_counter() - t_stream_start
             tps = token_count / stream_duration if stream_duration > 0 else 0
@@ -394,10 +394,10 @@ class ChatScreen(Screen):
 
         except Exception as e:
             log.error(f"Stream error: {e}")
-            self.call_from_thread(self._show_error, str(e))
+            self.app.call_from_thread(self._show_error, str(e))
 
         finally:
-            self.call_from_thread(self._unlock_input)
+            self.app.call_from_thread(self._unlock_input)
 
     def _update_response_widget(self, md: Markdown, content: str) -> None:
         md.update(content)
