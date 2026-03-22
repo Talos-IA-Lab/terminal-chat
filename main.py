@@ -1,3 +1,4 @@
+import faulthandler
 import json
 import logging
 import logging.handlers
@@ -5,6 +6,7 @@ import os
 import sys
 import threading
 import time
+import traceback
 from pathlib import Path
 from typing import Any
 
@@ -33,6 +35,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "model": {"default": "", "max_context_chars": 12000},
     "logging": {"level": "INFO", "dir": "logs", "max_bytes": 1048576, "backup_count": 3},
     "ui": {"show_clock": True, "scroll_animate": False, "placeholder_text": "Type a message..."},
+    "recovery": {"max_restarts": 3, "restart_delay": 2},
 }
 
 
@@ -83,6 +86,38 @@ _handler.setFormatter(logging.Formatter(
 logging.getLogger().setLevel(getattr(logging, CONFIG["logging"]["level"], logging.INFO))
 logging.getLogger().addHandler(_handler)
 log = logging.getLogger(__name__)
+
+# Direct faulthandler output to the session log so low-level crashes (segfault,
+# SIGABRT from a C extension) produce a native traceback there too.
+faulthandler.enable(file=open(_session_log, "a"), all_threads=True)
+
+
+# ─────────────────────────────────────────────
+# Crash reporting
+# ─────────────────────────────────────────────
+def _write_crash_report(exc_type: type, exc_value: BaseException, exc_tb) -> Path:
+    crash_file = _log_dir / f"crash_{time.strftime('%Y%m%d_%H%M%S')}.log"
+    with open(crash_file, "w") as f:
+        f.write(f"Talos Crash Report\n")
+        f.write(f"Time    : {time.strftime('%Y-%m-%d %H:%M:%S')}\n")
+        f.write(f"Python  : {sys.version}\n")
+        f.write(f"Session : {_session_log.name}\n")
+        f.write("\n--- Traceback ---\n")
+        traceback.print_exception(exc_type, exc_value, exc_tb, file=f)
+    log.critical(f"Unhandled exception — crash report written to {crash_file}", exc_info=(exc_type, exc_value, exc_tb))
+    return crash_file
+
+
+def _excepthook(exc_type: type, exc_value: BaseException, exc_tb) -> None:
+    if issubclass(exc_type, KeyboardInterrupt):
+        sys.__excepthook__(exc_type, exc_value, exc_tb)
+        return
+    crash_file = _write_crash_report(exc_type, exc_value, exc_tb)
+    print(f"\n[CRASH] {exc_type.__name__}: {exc_value}", file=sys.stderr)
+    print(f"        Report saved to: {crash_file}", file=sys.stderr)
+
+
+sys.excepthook = _excepthook
 
 
 def save_session(messages: list[dict], model: str) -> None:
@@ -440,6 +475,15 @@ class TalosApp(App):
             return
         self.push_screen(ModelSelectScreen(models))
 
+    def on_worker_state_changed(self, event) -> None:
+        from textual.worker import WorkerState
+        if event.state == WorkerState.ERROR:
+            exc = event.worker.error
+            log.error(
+                f"Worker '{event.worker.name}' failed: {exc}",
+                exc_info=(type(exc), exc, exc.__traceback__) if exc else None,
+            )
+
 
 # ─────────────────────────────────────────────
 # Entry point
@@ -476,5 +520,28 @@ if __name__ == "__main__":
         print("        Make sure Ollama is running: ollama serve", file=sys.stderr)
         raise SystemExit(1)
 
-    TalosApp().run()
+    max_restarts = CONFIG["recovery"]["max_restarts"]
+    restart_delay = CONFIG["recovery"]["restart_delay"]
+    attempt = 0
+
+    while True:
+        try:
+            TalosApp().run()
+            break  # clean exit
+        except (KeyboardInterrupt, SystemExit):
+            break
+        except Exception as exc:
+            attempt += 1
+            crash_file = _write_crash_report(type(exc), exc, exc.__traceback__)
+            if attempt <= max_restarts:
+                print(f"\n[CRASH] {type(exc).__name__}: {exc}", file=sys.stderr)
+                print(f"        Report: {crash_file}", file=sys.stderr)
+                print(f"        Restarting ({attempt}/{max_restarts}) in {restart_delay}s...", file=sys.stderr)
+                log.warning(f"Restart {attempt}/{max_restarts} after crash")
+                time.sleep(restart_delay)
+            else:
+                print(f"\n[CRASH] Max restarts ({max_restarts}) reached. Giving up.", file=sys.stderr)
+                print(f"        Report: {crash_file}", file=sys.stderr)
+                log.critical(f"Max restarts reached — exiting")
+                raise SystemExit(1)
 

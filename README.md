@@ -43,6 +43,8 @@ cp config.toml.example config.toml
 | `logging` | `backup_count` | `3` | Number of rotated backups to keep per session |
 | `ui` | `show_clock` | `true` | Show clock in the header |
 | `ui` | `placeholder_text` | `Type a message...` | Input bar placeholder |
+| `recovery` | `max_restarts` | `3` | Auto-restart attempts after a crash (`0` to disable) |
+| `recovery` | `restart_delay` | `2` | Seconds to wait between restart attempts |
 
 Environment variables override config file values:
 
@@ -52,6 +54,16 @@ Environment variables override config file values:
 | `TALOS_DEFAULT_MODEL` | Model to pin at the top of the selector |
 | `TALOS_LOG_LEVEL` | Logging verbosity |
 | `TALOS_MAX_CONTEXT_CHARS` | Character limit before trimming old messages |
+
+## Crash Recovery
+
+When the app crashes unexpectedly it will:
+
+1. Write a `logs/crash_<timestamp>.log` with the full traceback, Python version, and which session log was active
+2. Print the crash reason and report path to stderr
+3. Automatically restart up to `max_restarts` times (configurable), waiting `restart_delay` seconds between attempts
+
+Low-level crashes (segfaults, C extension failures) are also captured via `faulthandler` and written directly to the session log.
 
 ## Logs
 

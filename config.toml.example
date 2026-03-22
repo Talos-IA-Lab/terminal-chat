@@ -26,6 +26,12 @@ max_bytes = 1048576
 # Number of rotated backup files to keep per session log
 backup_count = 3
 
+[recovery]
+# How many times to automatically restart after an unexpected crash (0 to disable)
+max_restarts = 3
+# Seconds to wait between restart attempts
+restart_delay = 2
+
 [ui]
 # Show the clock in the header bar
 show_clock = true
