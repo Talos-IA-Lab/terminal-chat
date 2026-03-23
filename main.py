@@ -301,6 +301,7 @@ class ChatScreen(Screen):
         Binding("ctrl+q", "app.quit", "Quit"),
         Binding("escape", "app.pop_screen", "Back"),
         Binding("ctrl+l", "clear_chat", "Clear"),
+        Binding("ctrl+p", "screenshot", "Screenshot"),
     ]
 
     _DOTS_FRAMES = ["●○○", "○●○", "○○●"]
@@ -500,6 +501,11 @@ class ChatScreen(Screen):
         container = self.query_one("#chat-container", VerticalScroll)
         container.remove_children()
         log.info("Chat history cleared")
+
+    def action_screenshot(self) -> None:
+        path = Path(f"screenshot_{time.strftime('%Y%m%d_%H%M%S')}.svg")
+        self.app.save_screenshot(str(path))
+        self.notify(f"Screenshot saved: {path}", title="Screenshot")
 
 
 # ─────────────────────────────────────────────
