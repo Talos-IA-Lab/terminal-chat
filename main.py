@@ -320,7 +320,7 @@ class ChatScreen(Screen):
         self.query_one("#user-input", Input).focus()
         log.info(f"Chat started with model: {self.model}")
 
-    COMMANDS = {
+    _COMMANDS = {
         "/clear": "Clears the current conversation history.",
         "/model": "Returns to the model selection screen.",
         "/help": "Lists all available commands.",
@@ -347,7 +347,7 @@ class ChatScreen(Screen):
         elif cmd == "/model":
             self.app.pop_screen()
         elif cmd == "/help":
-            help_text = "\n".join(f"`{k}` - {v}" for k, v in self.COMMANDS.items())
+            help_text = "\n".join(f"`{k}` - {v}" for k, v in self._COMMANDS.items())
             self._add_message("System", help_text, role="assistant")
         else:
             self._add_message("System", f"Unknown command: `{cmd}`. Type `/help` for a list.", role="assistant")
