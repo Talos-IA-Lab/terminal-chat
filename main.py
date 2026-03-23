@@ -296,11 +296,14 @@ class ChatScreen(Screen):
         Binding("ctrl+l", "clear_chat", "Clear"),
     ]
 
+    _DOTS_FRAMES = ["●○○", "○●○", "○○●"]
+
     def __init__(self, model: str):
         super().__init__()
         self.model = model
         self.messages: list[dict] = []
         self._current_md: Markdown | None = None
+        self._thinking_timer = None
 
     def compose(self) -> ComposeResult:
         yield Header(show_clock=CONFIG["ui"]["show_clock"])
@@ -364,6 +367,18 @@ class ChatScreen(Screen):
         container.mount(Label(f"[ERROR] {message}", classes="message-error"))
         self.call_after_refresh(container.scroll_end, animate=False)
 
+    def _start_thinking_animation(self, md: Markdown) -> None:
+        frame_idx = [0]
+        def tick():
+            md.update(self._DOTS_FRAMES[frame_idx[0] % len(self._DOTS_FRAMES)])
+            frame_idx[0] += 1
+        self._thinking_timer = self.set_interval(0.35, tick)
+
+    def _stop_thinking_animation(self) -> None:
+        if self._thinking_timer is not None:
+            self._thinking_timer.stop()
+            self._thinking_timer = None
+
     def _lock_input(self) -> None:
         inp = self.query_one("#user-input", Input)
         inp.disabled = True
@@ -412,7 +427,7 @@ class ChatScreen(Screen):
             ready.wait()
             current_md = md_ref[0]
 
-            self.app.call_from_thread(self._update_response_widget, current_md, "_Thinking..._")
+            self.app.call_from_thread(self._start_thinking_animation, current_md)
 
             full_response = ""
             first_token = True
@@ -434,6 +449,7 @@ class ChatScreen(Screen):
                     continue
 
                 if first_token:
+                    self.app.call_from_thread(self._stop_thinking_animation)
                     log.info(f"Time to first token: {time.perf_counter() - t_request:.3f}s")
                     first_token = False
 
@@ -454,6 +470,7 @@ class ChatScreen(Screen):
             self.app.call_from_thread(self._show_error, str(e))
 
         finally:
+            self.app.call_from_thread(self._stop_thinking_animation)
             self.app.call_from_thread(self._unlock_input)
 
     def _update_response_widget(self, md: Markdown, content: str) -> None:
