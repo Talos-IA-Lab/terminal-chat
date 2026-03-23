@@ -84,6 +84,29 @@ tail -f logs/$(ls -t logs/ | head -1)
 
 Log files rotate automatically when they reach `max_bytes`. Old rotated files are named `chat_<timestamp>.log.1`, `.log.2`, etc.
 
+### Log Parser
+
+`log_parser.py` analyses session logs without running the app.
+
+```bash
+python log_parser.py                        # summary of most recent session
+python log_parser.py list                   # all sessions with turn/error counts
+python log_parser.py summary [FILE]         # session overview
+python log_parser.py perf    [FILE]         # TTFT, chunks/sec, turn times
+python log_parser.py errors  [FILE]         # warnings and errors
+python log_parser.py crashes                # crash reports
+python log_parser.py diagnose [FILE]        # detect common issues
+```
+
+`FILE` is optional for all commands that accept it — omitting it uses the most recent session log. All commands support `--json` for machine-readable output.
+
+```bash
+python log_parser.py --log-dir /path/to/logs list   # override log directory
+python log_parser.py perf --json | jq '.ttft'       # pipe to jq
+```
+
+The `diagnose` command checks for Ollama connectivity errors, stream failures, worker crashes, excessive context trimming, and performance regressions, reporting each finding with a severity tag (`[!]` error, `[~]` warning, `[i]` info).
+
 ## In-app Commands
 
 | Command | Description |

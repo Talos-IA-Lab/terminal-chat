@@ -395,6 +395,7 @@ class ChatScreen(Screen):
                 model=self.model,
                 messages=self.messages,
                 stream=True,
+                stream_options={"include_usage": True},
             )
             log.debug(f"Request sent in {time.perf_counter() - t_request:.3f}s")
 
@@ -415,10 +416,19 @@ class ChatScreen(Screen):
 
             full_response = ""
             first_token = True
-            token_count = 0
+            prompt_tokens = 0
+            completion_tokens = 0
             t_stream_start = time.perf_counter()
 
             for chunk in response:
+                if chunk.usage is not None:
+                    prompt_tokens = chunk.usage.prompt_tokens
+                    completion_tokens = chunk.usage.completion_tokens
+                    continue
+
+                if not chunk.choices:
+                    continue
+
                 delta = chunk.choices[0].delta.content or ""
                 if not delta:
                     continue
@@ -428,13 +438,12 @@ class ChatScreen(Screen):
                     first_token = False
 
                 full_response += delta
-                token_count += 1
 
                 self.app.call_from_thread(self._update_response_widget, current_md, full_response)
 
             stream_duration = time.perf_counter() - t_stream_start
-            tps = token_count / stream_duration if stream_duration > 0 else 0
-            log.info(f"Streaming complete: {token_count} chunks in {stream_duration:.3f}s ({tps:.1f} chunks/sec)")
+            tps = completion_tokens / stream_duration if stream_duration > 0 else 0
+            log.info(f"Tokens: {prompt_tokens} in, {completion_tokens} out, {stream_duration:.3f}s ({tps:.1f} tok/s)")
             log.info(f"Total turn time: {time.perf_counter() - t_request:.3f}s")
             log.info("---")
 
