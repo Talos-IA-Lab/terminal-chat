@@ -288,6 +288,13 @@ class ChatScreen(Screen):
         color: $text-muted;
         margin-right: 1;
     }
+
+    #token-stats {
+        height: 1;
+        padding: 0 1;
+        color: $text-muted;
+        text-style: italic;
+    }
     """
 
     BINDINGS = [
@@ -309,6 +316,7 @@ class ChatScreen(Screen):
         yield Header(show_clock=CONFIG["ui"]["show_clock"])
         with VerticalScroll(id="chat-container"):
             pass
+        yield Label("", id="token-stats")
         with Horizontal(id="input-bar"):
             yield Label(f"[{self.model}]", id="model-label")
             yield Input(placeholder=CONFIG["ui"]["placeholder_text"], id="user-input")
@@ -462,6 +470,8 @@ class ChatScreen(Screen):
             log.info(f"Tokens: {prompt_tokens} in, {completion_tokens} out, {stream_duration:.3f}s ({tps:.1f} tok/s)")
             log.info(f"Total turn time: {time.perf_counter() - t_request:.3f}s")
             log.info("---")
+            stats_text = f"{prompt_tokens} in  {completion_tokens} out  {tps:.1f} tok/s"
+            self.app.call_from_thread(self._update_token_stats, stats_text)
 
             self.messages.append({"role": "assistant", "content": full_response})
 
@@ -472,6 +482,9 @@ class ChatScreen(Screen):
         finally:
             self.app.call_from_thread(self._stop_thinking_animation)
             self.app.call_from_thread(self._unlock_input)
+
+    def _update_token_stats(self, text: str) -> None:
+        self.query_one("#token-stats", Label).update(text)
 
     def _update_response_widget(self, md: Markdown, content: str) -> None:
         md.update(content)
