@@ -26,7 +26,7 @@ from typing import Optional
 _LINE        = re.compile(r'^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}) \[(\w+)\] (.+)$')
 _MODEL       = re.compile(r'Chat started with model: (.+)')
 _TTFT        = re.compile(r'Time to first token: ([\d.]+)s')
-_STREAM      = re.compile(r'Streaming complete: (\d+) chunks in ([\d.]+)s \(([\d.]+) chunks/sec\)')
+_STREAM      = re.compile(r'Tokens: (\d+) in, (\d+) out, ([\d.]+)s \(([\d.]+) tok/s\)')
 _TURN_TIME   = re.compile(r'Total turn time: ([\d.]+)s')
 _CTX_TRIM    = re.compile(r'Context trimmed to \d+ messages')
 _SAVED       = re.compile(r'Session saved to (.+)')
@@ -37,9 +37,10 @@ _RESTART     = re.compile(r'Restart \d+/\d+ after crash')
 @dataclass
 class Turn:
     ttft: Optional[float] = None
-    chunks: Optional[int] = None
+    prompt_tokens: Optional[int] = None
+    completion_tokens: Optional[int] = None
     stream_duration: Optional[float] = None
-    chunks_per_sec: Optional[float] = None
+    tokens_per_sec: Optional[float] = None
     total_time: Optional[float] = None
 
 
@@ -80,9 +81,10 @@ def parse_log(path: Path) -> ParsedLog:
                 current_turn.ttft = float(mm.group(1))
                 in_turn = True
             elif mm := _STREAM.match(msg):
-                current_turn.chunks = int(mm.group(1))
-                current_turn.stream_duration = float(mm.group(2))
-                current_turn.chunks_per_sec = float(mm.group(3))
+                current_turn.prompt_tokens = int(mm.group(1))
+                current_turn.completion_tokens = int(mm.group(2))
+                current_turn.stream_duration = float(mm.group(3))
+                current_turn.tokens_per_sec = float(mm.group(4))
             elif mm := _TURN_TIME.match(msg):
                 current_turn.total_time = float(mm.group(1))
             elif msg == "---":
@@ -128,10 +130,12 @@ def _perf_stats(turns: list[Turn]) -> dict:
         return {"min": min(values), "max": max(values), "avg": sum(values) / len(values)}
 
     return {
-        "turn_count": len(turns),
-        "ttft":           stats([t.ttft for t in turns if t.ttft is not None]),
-        "chunks_per_sec": stats([t.chunks_per_sec for t in turns if t.chunks_per_sec is not None]),
-        "total_time":     stats([t.total_time for t in turns if t.total_time is not None]),
+        "turn_count":      len(turns),
+        "ttft":            stats([t.ttft for t in turns if t.ttft is not None]),
+        "tokens_per_sec":  stats([t.tokens_per_sec for t in turns if t.tokens_per_sec is not None]),
+        "prompt_tokens":   stats([t.prompt_tokens for t in turns if t.prompt_tokens is not None]),
+        "completion_tokens": stats([t.completion_tokens for t in turns if t.completion_tokens is not None]),
+        "total_time":      stats([t.total_time for t in turns if t.total_time is not None]),
     }
 
 
@@ -275,20 +279,26 @@ def cmd_perf(args, log_dir: Path) -> None:
     print(f"Performance — {path.name}")
     print(f"  Turns : {stats['turn_count']}")
     if s := stats["ttft"]:
-        print(f"  TTFT        : avg {s['avg']:.3f}s   min {s['min']:.3f}s   max {s['max']:.3f}s")
-    if s := stats["chunks_per_sec"]:
-        print(f"  Chunks/sec  : avg {s['avg']:.1f}   min {s['min']:.1f}   max {s['max']:.1f}")
+        print(f"  TTFT          : avg {s['avg']:.3f}s   min {s['min']:.3f}s   max {s['max']:.3f}s")
+    if s := stats["tokens_per_sec"]:
+        print(f"  Tok/sec       : avg {s['avg']:.1f}   min {s['min']:.1f}   max {s['max']:.1f}")
+    if s := stats["prompt_tokens"]:
+        print(f"  Prompt tokens : avg {s['avg']:.0f}   min {s['min']:.0f}   max {s['max']:.0f}")
+    if s := stats["completion_tokens"]:
+        print(f"  Compl. tokens : avg {s['avg']:.0f}   min {s['min']:.0f}   max {s['max']:.0f}")
     if s := stats["total_time"]:
-        print(f"  Turn time   : avg {s['avg']:.3f}s   min {s['min']:.3f}s   max {s['max']:.3f}s")
+        print(f"  Turn time     : avg {s['avg']:.3f}s   min {s['min']:.3f}s   max {s['max']:.3f}s")
 
     print()
-    print(f"  {'#':>3}  {'TTFT':>8}  {'chunks/s':>10}  {'total':>8}")
-    print(f"  {'─'*3}  {'─'*8}  {'─'*10}  {'─'*8}")
+    print(f"  {'#':>3}  {'TTFT':>8}  {'tok/s':>7}  {'in':>6}  {'out':>6}  {'total':>8}")
+    print(f"  {'─'*3}  {'─'*8}  {'─'*7}  {'─'*6}  {'─'*6}  {'─'*8}")
     for i, turn in enumerate(p.turns, 1):
-        ttft  = f"{turn.ttft:.3f}s"        if turn.ttft          is not None else "?"
-        cps   = f"{turn.chunks_per_sec:.1f}" if turn.chunks_per_sec is not None else "?"
-        total = f"{turn.total_time:.3f}s"  if turn.total_time    is not None else "?"
-        print(f"  {i:>3}  {ttft:>8}  {cps:>10}  {total:>8}")
+        ttft  = f"{turn.ttft:.3f}s"         if turn.ttft           is not None else "?"
+        tps   = f"{turn.tokens_per_sec:.1f}" if turn.tokens_per_sec is not None else "?"
+        pin   = str(turn.prompt_tokens)      if turn.prompt_tokens  is not None else "?"
+        pout  = str(turn.completion_tokens)  if turn.completion_tokens is not None else "?"
+        total = f"{turn.total_time:.3f}s"   if turn.total_time     is not None else "?"
+        print(f"  {i:>3}  {ttft:>8}  {tps:>7}  {pin:>6}  {pout:>6}  {total:>8}")
 
 
 def cmd_errors(args, log_dir: Path) -> None:
@@ -363,8 +373,8 @@ def cmd_diagnose(args, log_dir: Path) -> None:
     stats = _perf_stats(p.turns)
     if (s := stats["ttft"]) and s["avg"] > 10:
         findings.append(("WARN", f"High average TTFT ({s['avg']:.1f}s) — model may be loading from disk each turn"))
-    if (s := stats["chunks_per_sec"]) and s["avg"] < 5:
-        findings.append(("WARN", f"Low throughput ({s['avg']:.1f} chunks/s) — system may be resource-constrained"))
+    if (s := stats["tokens_per_sec"]) and s["avg"] < 5:
+        findings.append(("WARN", f"Low throughput ({s['avg']:.1f} tok/s) — system may be resource-constrained"))
 
     if args.json:
         print(json.dumps([{"level": lvl, "message": msg} for lvl, msg in findings], indent=2))
