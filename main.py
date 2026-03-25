@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 SESSIONS_DIR = Path.home() / ".local" / "share" / "talos" / "sessions"
+CHATS_DIR = Path.home() / ".local" / "share" / "talos" / "chats"
 
 import requests
 from openai import OpenAI
@@ -311,6 +312,8 @@ class ChatScreen(Screen):
         self.messages: list[dict] = []
         self._current_md: Markdown | None = None
         self._thinking_timer = None
+        self._md_save_path: Path | None = None
+        self._md_saved_count: int = 0
 
     def compose(self) -> ComposeResult:
         yield Header(show_clock=CONFIG["ui"]["show_clock"])
@@ -331,6 +334,7 @@ class ChatScreen(Screen):
     _COMMANDS = {
         "/clear": "Clears the current conversation history.",
         "/model": "Returns to the model selection screen.",
+        "/save": "Saves the current chat as Markdown (updates if previously saved).",
         "/help": "Lists all available commands.",
     }
 
@@ -354,11 +358,47 @@ class ChatScreen(Screen):
             self.action_clear_chat()
         elif cmd == "/model":
             self.app.pop_screen()
+        elif cmd == "/save":
+            self._save_chat_markdown()
         elif cmd == "/help":
             help_text = "\n".join(f"`{k}` - {v}" for k, v in self._COMMANDS.items())
             self._add_message("System", help_text, role="assistant")
         else:
             self._add_message("System", f"Unknown command: `{cmd}`. Type `/help` for a list.", role="assistant")
+
+    def _save_chat_markdown(self) -> None:
+        new_messages = self.messages[self._md_saved_count:]
+        if not new_messages and self._md_save_path is not None:
+            self._add_message("System", "No new messages to save.", role="assistant")
+            return
+        if not self.messages:
+            self._add_message("System", "Nothing to save yet.", role="assistant")
+            return
+
+        CHATS_DIR.mkdir(parents=True, exist_ok=True)
+
+        if self._md_save_path is None:
+            timestamp = time.strftime("%Y%m%d_%H%M%S")
+            filename = f"{self.model.replace(':', '_')}_{timestamp}.md"
+            self._md_save_path = CHATS_DIR / filename
+            lines = [f"# Chat with {self.model}\n", f"*Started: {time.strftime('%Y-%m-%d %H:%M:%S')}*\n\n"]
+            messages_to_write = self.messages
+        else:
+            lines = []
+            messages_to_write = new_messages
+
+        for msg in messages_to_write:
+            if msg["role"] == "user":
+                lines.append(f"## You\n\n{msg['content']}\n\n")
+            elif msg["role"] == "assistant":
+                lines.append(f"## Assistant\n\n{msg['content']}\n\n---\n\n")
+
+        with open(self._md_save_path, "a") as f:
+            f.writelines(lines)
+
+        self._md_saved_count = len(self.messages)
+        log.info(f"Chat saved to {self._md_save_path}")
+        self._add_message("System", f"Chat saved to `{self._md_save_path}`", role="assistant")
 
     def _add_message(self, speaker: str, content: str, role: str) -> None:
         container = self.query_one("#chat-container", VerticalScroll)
