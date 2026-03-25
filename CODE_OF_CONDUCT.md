@@ -2,13 +2,13 @@
 
 ## Our Pledge
 
-We are committed to making participation in this project a harassment-free experience for everyone, regardless of age, body size, disability, ethnicity, gender identity, level of experience, nationality, personal appearance, race, religion, or sexual identity.
+We are committed to making participation in this project a harassment-free experience for everyone.
 
 ## Our Standards
 
 **Acceptable behavior:**
-- Using welcoming and inclusive language
-- Being respectful of differing viewpoints and experiences
+- Using welcoming language
+- Being respectful
 - Gracefully accepting constructive criticism
 - Focusing on what is best for the community
 
