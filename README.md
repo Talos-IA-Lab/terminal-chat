@@ -141,4 +141,4 @@ Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines
 
 ## License
 
-[MIT](LICENSE) © Talos-IA-Lab
+[MIT](LICENSE) © Talos AI Laboratory of Research LLC
