@@ -1,12 +1,14 @@
 import faulthandler
+import getpass
 import json
 import logging
-import logging.handlers
 import os
 import sys
+import tarfile
 import threading
 import time
 import traceback
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -74,12 +76,57 @@ client = OpenAI(base_url=f"{OLLAMA_BASE_URL}/v1", api_key="ollama")
 # --- Logging ---
 _log_dir = Path(CONFIG["logging"]["dir"])
 _log_dir.mkdir(parents=True, exist_ok=True)
-_session_log = _log_dir / f"chat_{time.strftime('%Y%m%d_%H%M%S')}.log"
-_handler = logging.handlers.RotatingFileHandler(
-    _session_log,
-    maxBytes=CONFIG["logging"]["max_bytes"],
-    backupCount=CONFIG["logging"]["backup_count"],
-)
+
+
+def _archive_old_logs(log_dir: Path) -> None:
+    """Move chat logs older than 2 days into monthly tar.gz bundles."""
+    cutoff = datetime.now() - timedelta(days=2)
+    username = getpass.getuser()
+
+    to_archive: dict[tuple[int, int], list[Path]] = {}
+    for log_file in log_dir.glob("chat_*.log"):
+        mtime = datetime.fromtimestamp(log_file.stat().st_mtime)
+        if mtime < cutoff:
+            key = (mtime.year, mtime.month)
+            to_archive.setdefault(key, []).append(log_file)
+
+    for (year, month), files in to_archive.items():
+        month_name = datetime(year, month, 1).strftime("%B").lower()
+        archive_path = log_dir / f"chats-{username}-{month_name}-{year}.tar.gz"
+
+        existing_names: set[str] = set()
+        if archive_path.exists():
+            with tarfile.open(archive_path, "r:gz") as t:
+                existing_names = {m.name for m in t.getmembers()}
+
+        new_files = [f for f in files if f.name not in existing_names]
+        if new_files:
+            tmp = log_dir / f".{archive_path.name}.tmp"
+            with tarfile.open(tmp, "w:gz") as new_tar:
+                if archive_path.exists():
+                    with tarfile.open(archive_path, "r:gz") as old_tar:
+                        for member in old_tar.getmembers():
+                            fobj = old_tar.extractfile(member)
+                            if fobj is not None:
+                                new_tar.addfile(member, fobj)
+                for log_file in new_files:
+                    new_tar.add(log_file, arcname=log_file.name)
+            tmp.replace(archive_path)
+
+        for log_file in files:
+            log_file.unlink()
+
+
+# Rename the previous session's chat.log to a timestamped name, then archive old logs.
+_prev_log = _log_dir / "chat.log"
+if _prev_log.exists():
+    _prev_ts = time.strftime("%Y%m%d_%H%M%S", time.localtime(_prev_log.stat().st_mtime))
+    _prev_log.rename(_log_dir / f"chat_{_prev_ts}.log")
+
+_archive_old_logs(_log_dir)
+
+_session_log = _log_dir / "chat.log"
+_handler = logging.FileHandler(_session_log)
 _handler.setFormatter(logging.Formatter(
     "%(asctime)s [%(levelname)s] %(message)s",
     datefmt="%Y-%m-%d %H:%M:%S",

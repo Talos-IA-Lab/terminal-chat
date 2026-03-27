@@ -159,6 +159,9 @@ def _get_log_dir(args) -> Path:
 
 
 def _most_recent(log_dir: Path) -> Optional[Path]:
+    active = log_dir / "chat.log"
+    if active.exists():
+        return active
     logs = sorted(log_dir.glob("chat_*.log"), key=lambda p: p.stat().st_mtime, reverse=True)
     return logs[0] if logs else None
 
@@ -186,7 +189,10 @@ def _require_log(path: Optional[Path]) -> Path:
 
 # ─── Commands ────────────────────────────────────────────────────────────────
 def cmd_list(args, log_dir: Path) -> None:
+    active = log_dir / "chat.log"
     logs = sorted(log_dir.glob("chat_*.log"), key=lambda p: p.stat().st_mtime, reverse=True)
+    if active.exists():
+        logs = [active] + logs
     crashes = list(log_dir.glob("crash_*.log"))
 
     if not logs and not crashes:
